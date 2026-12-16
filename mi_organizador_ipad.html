@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mi Organizador">
+<meta name="theme-color" content="#f4f6fb">
+<title>Mi Organizador</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f4f6fb;color:#20283a;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+header{padding:25px 22px 18px;background:linear-gradient(135deg,#203b63,#426da2);color:white;border-radius:0 0 25px 25px}
+.kicker{font-size:11px;letter-spacing:1.8px;text-transform:uppercase;opacity:.8}.clock{font-size:48px;font-weight:300;letter-spacing:-2px;margin:8px 0 0}.date{font-size:14px;opacity:.85}
+main{max-width:900px;margin:0 auto;padding:18px 15px 190px}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.tile{border:0;border-radius:17px;padding:17px 15px;text-align:left;min-height:112px;box-shadow:0 4px 14px rgba(32,50,80,.06);color:#26334a;background:white;font-size:15px;font-weight:650}
+.tile .emoji{display:block;font-size:25px;margin-bottom:9px}.tile small{display:block;font-size:12px;color:#7b8494;font-weight:400;margin-top:5px}
+.panel{display:none;background:white;border-radius:18px;padding:18px;margin:0 0 15px;box-shadow:0 4px 14px rgba(32,50,80,.05)}.panel.active{display:block}
+h2{font-size:20px;margin:0 0 15px} h3{font-size:15px;margin:18px 0 9px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}input,textarea,select{font:16px -apple-system,BlinkMacSystemFont,Arial;border:1px solid #dfe4ec;border-radius:11px;padding:12px;background:#fbfcfe;color:#20283a;max-width:100%}input[type=time],input[type=date]{flex:1;min-width:125px}input[type=text],textarea{width:100%}textarea{min-height:130px;resize:vertical;line-height:1.5}
+button.action{border:0;background:#315d91;color:white;border-radius:11px;padding:12px 15px;font-size:14px;font-weight:600}button.light{background:#edf2f8;color:#315d91}button.danger{background:#fff0ef;color:#b34842}
+.item{padding:12px 0;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:10px}.item:last-child{border-bottom:0}.item .body{flex:1;min-width:0}.item small{display:block;color:#828b9a;margin-top:3px}.item.done .body{text-decoration:line-through;color:#9aa2ae}
+.note{padding:12px;border:1px solid #edf0f4;border-radius:12px;margin:9px 0}.note strong{display:block;margin-bottom:4px}.muted{color:#7d8797;font-size:13px;line-height:1.45}.empty{padding:15px 0;color:#8791a0;font-size:14px}
+#calendarFrame{width:100%;height:520px;border:0;border-radius:12px;background:#f5f7fa} .notice{background:#fff8e8;color:#77591e;padding:12px;border-radius:11px;font-size:13px;line-height:1.45;margin:12px 0}
+.back{background:none;border:0;color:#315d91;padding:0 0 14px;font-size:14px}
+footer{text-align:center;color:#9aa2ae;font-size:11px;padding:12px}
+body.photo-background{background-size:cover!important;background-position:center center!important;background-attachment:fixed!important;background-repeat:no-repeat!important}body.photo-background:before{content:"";position:fixed;inset:0;background:rgba(244,246,251,.76);z-index:-1;pointer-events:none}body.photo-background.theme-dark:before{background:rgba(18,25,38,.78)}
+body.theme-dark{background:#171d29;color:#edf2fa}body.theme-dark .panel,body.theme-dark .tile{background:#252f40;color:#edf2fa}body.theme-dark input,body.theme-dark textarea,body.theme-dark select{background:#202a39;color:#edf2fa;border-color:#465268}body.theme-dark .muted,body.theme-dark .item small{color:#b4bdcb}body.theme-blue{background:#eaf2fb}body.theme-lavender{background:#f1edfa}
+@media(min-width:650px){.tiles{grid-template-columns:repeat(4,1fr)}.tile{min-height:130px}header{padding-left:max(22px,calc((100% - 860px)/2));}}
+</style>
+</head>
+<body>
+<header>
+ <div class="kicker">Mi espacio personal</div>
+ <div class="clock" id="clock">--:--</div>
+ <div class="date" id="today">Cargando fecha…</div>
+</header>
+<main>
+ <div id="home">
+  <div class="tiles">
+   <button class="tile" onclick="showPanel('alarms')"><span class="emoji">⏰</span>Reloj y alarmas<small>Hora y despertadores</small></button>
+   <button class="tile" onclick="showPanel('tasks')"><span class="emoji">✓</span>Recordatorios<small>Organiza tus tareas</small></button>
+   <button class="tile" onclick="showPanel('calendar')"><span class="emoji">▦</span>Google Calendar<small>Agenda y eventos</small></button>
+   <button class="tile" onclick="showPanel('notes')"><span class="emoji">✎</span>Bloc de notas<small>Ideas y apuntes</small></button>
+   <button class="tile" onclick="showPanel('settings')"><span class="emoji">⚙</span>Personalizar<small>Fondo y música</small></button>
+  </div>
+  <div class="panel active" style="display:block">
+   <h2>Tu día, de un vistazo</h2><div id="summary" class="muted">Tus tareas y alarmas aparecerán aquí.</div>
+  </div>
+ </div>
+
+ <section class="panel" id="alarms">
+  <button class="back" onclick="showHome()">← Inicio</button><h2>⏰ Reloj y alarmas</h2>
+  <div style="font-size:34px;font-weight:300;margin-bottom:14px" id="clockLarge">--:--:--</div>
+  <h3>Nueva alarma</h3>
+  <div class="row"><input type="time" id="alarmTime"><input type="text" id="alarmLabel" placeholder="Nombre (opcional)" style="flex:2;min-width:140px"><button class="action" onclick="addAlarm()">Añadir</button></div>
+  <div class="muted" style="margin-top:8px">Las alarmas se comprueban mientras esta página permanece abierta y visible.</div>
+  <div id="alarmList"></div>
+ </section>
+
+ <section class="panel" id="tasks">
+  <button class="back" onclick="showHome()">← Inicio</button><h2>✓ Recordatorios</h2>
+  <input type="text" id="taskText" placeholder="¿Qué tienes que hacer?">
+  <div class="row" style="margin-top:8px"><input type="date" id="taskDate"><input type="time" id="taskTime"><button class="action" onclick="addTask()">Añadir</button></div>
+  <div id="taskList"></div>
+ </section>
+
+ <section class="panel" id="calendar">
+  <button class="back" onclick="showHome()">← Inicio</button><h2>▦ Google Calendar</h2>
+  <p class="muted">Puedes consultar tu agenda incrustando tu calendario y crear eventos en tu cuenta de Google.</p>
+  <div class="notice">Para mostrar tu calendario privado, pega abajo el código de inserción o la URL de inserción de Google Calendar. La publicación del calendario puede exponer sus datos: no hagas público un calendario privado solo para usar esta opción.</div>
+  <input type="text" id="calendarUrl" placeholder="URL de inserción de Google Calendar">
+  <div class="row" style="margin-top:8px"><button class="action" onclick="saveCalendar()">Guardar calendario</button><button class="action light" onclick="openGoogleCalendar()">Abrir Google Calendar</button></div>
+  <h3>Mi agenda</h3>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px">
+   <div class="row"><button class="action light" onclick="moveCalendar(-1)">‹</button><button class="action light" onclick="calendarToday()">Hoy</button><button class="action light" onclick="moveCalendar(1)">›</button></div>
+   <div class="row"><button class="action light" onclick="setCalendarView('day')">Día</button><button class="action light" onclick="setCalendarView('week')">Semana</button><button class="action light" onclick="setCalendarView('month')">Mes</button></div>
+  </div>
+  <div id="calendarHeading" style="font-weight:650;margin:8px 0 10px"></div>
+  <div id="calendarView"></div>
+  <h3>Crear evento</h3>
+  <input type="text" id="eventTitle" placeholder="Título del evento">
+  <div class="row" style="margin-top:8px"><input type="date" id="eventDate"><input type="time" id="eventStart"></div>
+  <div class="row" style="margin-top:8px"><input type="time" id="eventEnd"><button class="action" onclick="createEvent()">Crear en Google Calendar</button></div>
+  <div class="muted" style="margin-top:8px">El evento se guardará en esta agenda y se abrirá Google Calendar para que puedas guardarlo también en tu cuenta.</div>
+  <h3>Calendario de Google incrustado (opcional)</h3>
+  <div class="muted">Si ya tienes una URL de inserción, puedes añadirla aquí. No es necesario publicar un calendario privado.</div>
+  <input type="text" id="calendarUrl" placeholder="URL de inserción de Google Calendar">
+  <div class="row" style="margin-top:8px"><button class="action" onclick="saveCalendar()">Guardar calendario</button><button class="action light" onclick="openGoogleCalendar()">Abrir Google Calendar</button></div>
+  <div style="margin-top:14px" id="calendarArea"><div class="empty">No has añadido un calendario incrustado.</div></div>
+ </section>
+
+ <section class="panel" id="notes">
+  <button class="back" onclick="showHome()">← Inicio</button><h2>✎ Bloc de notas</h2>
+  <input type="text" id="noteTitle" placeholder="Título de la nota">
+  <textarea id="noteText" placeholder="Escribe aquí tus ideas…"></textarea>
+  <div class="row" style="margin-top:8px"><button class="action" onclick="saveNote()">Guardar nota</button><button class="action light" onclick="clearNoteForm()">Limpiar</button></div>
+  <div id="noteList"></div>
+ </section>
+ <section class="panel" id="settings">
+  <button class="back" onclick="showHome()">← Inicio</button><h2>⚙ Personalizar</h2>
+  <h3>Fondo de la aplicación</h3>
+  <p class="muted">Elige un estilo para el fondo. El cambio se guarda en este navegador.</p>
+  <div class="row">
+   <button class="action light" onclick="setTheme('light')">Claro</button>
+   <button class="action light" onclick="setTheme('blue')">Azul suave</button>
+   <button class="action light" onclick="setTheme('lavender')">Lavanda</button>
+   <button class="action light" onclick="setTheme('dark')">Oscuro</button>
+  </div>
+  <h3>Color personalizado</h3>
+  <div class="row"><input type="color" id="customColor" value="#f4f6fb"><button class="action" onclick="setCustomTheme()">Aplicar color</button></div>
+  <h3>Tu propia fotografía como fondo</h3>
+  <p class="muted">Selecciona una imagen guardada en Fotos o Archivos de tu iPad. Se guardará en este navegador para que siga apareciendo al volver a abrir la aplicación.</p>
+  <input type="file" id="backgroundFile" accept="image/*" style="width:100%;font-size:14px">
+  <div class="row" style="margin-top:8px"><button class="action" onclick="applyPhotoBackground()">Usar esta fotografía</button><button class="action light" onclick="removePhotoBackground()">Quitar fotografía</button></div>
+  <div id="backgroundPreview" class="muted" style="margin-top:8px"></div>
+  <h3>Música de YouTube</h3>
+  <p class="muted">Pega el enlace de un vídeo o canción de YouTube. El reproductor quedará disponible en la parte inferior mientras te mueves por las secciones de esta aplicación.</p>
+  <input type="text" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=…">
+  <div class="row" style="margin-top:8px"><button class="action" onclick="loadYouTube()">Cargar canción</button><button class="action light" onclick="stopYouTube()">Quitar reproductor</button></div>
+  <div class="notice">Limitación del iPad: el reproductor puede mantenerse mientras navegas por esta app, pero iOS 12/Safari puede detener el audio al bloquear el iPad o dejar Safari en segundo plano. No podemos garantizar reproducción con la pantalla apagada. Para ello suele ser necesario YouTube Premium y la app o web oficial compatible.</div>
+ </section>
+ <div id="musicDock" style="display:none;position:fixed;left:10px;right:10px;bottom:10px;z-index:20;background:#1f2937;color:white;padding:10px;border-radius:15px;box-shadow:0 6px 24px rgba(0,0,0,.25)">
+  <div class="row" style="justify-content:space-between;margin-bottom:7px"><strong style="font-size:13px">♪ Música de YouTube</strong><button onclick="minimizeMusic()" style="border:0;background:#374151;color:white;border-radius:8px;padding:5px 9px">Ocultar</button></div>
+  <div id="youtubePlayer" style="width:100%;height:150px;background:#111;border-radius:9px;overflow:hidden"></div>
+ </div>
+ <footer>Mi Organizador · Los datos locales se guardan en este navegador.</footer>
+</main>
+<script>
+(function(){
+ function read(key, fallback){try{var v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(e){return fallback;}}
+ function write(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch(e){alert('No se pudo guardar. Comprueba el espacio disponible del navegador.');}}
+ var alarms=read('organizer_alarms',[]), tasks=read('organizer_tasks',[]), notes=read('organizer_notes',[]), calendarEvents=read('organizer_events',[]), calendarCursor=new Date(), calendarMode='month';
+ function pad(n){return n<10?'0'+n:n;}
+ function tick(){var d=new Date(),time=pad(d.getHours())+':'+pad(d.getMinutes()),full=time+':'+pad(d.getSeconds());document.getElementById('clock').innerHTML=time;document.getElementById('clockLarge').innerHTML=full;document.getElementById('today').innerHTML=d.toLocaleDateString('es-ES',{weekday:'long',year:'numeric',month:'long',day:'numeric'});checkAlarms(d);}
+ window.setInterval(tick,1000);tick();
+ window.showPanel=function(id){document.getElementById('home').style.display='none';var p=document.getElementsByClassName('panel');for(var i=0;i<p.length;i++){p[i].className=p[i].className.replace(' active','');}document.getElementById(id).className+=' active';if(id==='alarms')renderAlarms();if(id==='tasks')renderTasks();if(id==='notes')renderNotes();if(id==='calendar')renderLocalCalendar();};
+ window.showHome=function(){var p=document.getElementsByClassName('panel');for(var i=0;i<p.length;i++){p[i].className=p[i].className.replace(' active','');}document.getElementById('home').style.display='block';};
+ function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
+ window.addAlarm=function(){var t=document.getElementById('alarmTime').value;if(!t){alert('Elige una hora para la alarma.');return;}alarms.push({time:t,label:document.getElementById('alarmLabel').value||'Alarma',on:true,last:''});write('organizer_alarms',alarms);document.getElementById('alarmLabel').value='';renderAlarms();};
+ function renderAlarms(){var el=document.getElementById('alarmList');if(!alarms.length){el.innerHTML='<div class="empty">No tienes alarmas configuradas.</div>';return;}var s='';for(var i=0;i<alarms.length;i++){s+='<div class="item"><div class="body"><strong>'+escapeHtml(alarms[i].time)+' · '+escapeHtml(alarms[i].label)+'</strong><small>'+(alarms[i].on?'Activada':'Desactivada')+'</small></div><button class="action light" onclick="toggleAlarm('+i+')">'+(alarms[i].on?'Pausar':'Activar')+'</button><button class="action danger" onclick="deleteAlarm('+i+')">×</button></div>';}el.innerHTML=s;}
+ window.toggleAlarm=function(i){alarms[i].on=!alarms[i].on;write('organizer_alarms',alarms);renderAlarms();};
+ window.deleteAlarm=function(i){alarms.splice(i,1);write('organizer_alarms',alarms);renderAlarms();};
+ function checkAlarms(d){var hm=pad(d.getHours())+':'+pad(d.getMinutes()),day=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();for(var i=0;i<alarms.length;i++){if(alarms[i].on&&alarms[i].time===hm&&alarms[i].last!==day){alarms[i].last=day;write('organizer_alarms',alarms);alarmSound(alarms[i].label);}}}
+ function alarmSound(label){alert('⏰ '+label);try{var C=window.AudioContext||window.webkitAudioContext;if(C){var c=new C(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start();window.setTimeout(function(){o.stop();c.close();},900);}}catch(e){}}
+ window.addTask=function(){var t=document.getElementById('taskText').value;if(!t){alert('Escribe una tarea.');return;}tasks.push({text:t,date:document.getElementById('taskDate').value,time:document.getElementById('taskTime').value,done:false});write('organizer_tasks',tasks);document.getElementById('taskText').value='';renderTasks();};
+ function renderTasks(){var el=document.getElementById('taskList');if(!tasks.length){el.innerHTML='<div class="empty">No tienes recordatorios.</div>';return;}var s='';for(var i=0;i<tasks.length;i++){var x=tasks[i];s+='<div class="item '+(x.done?'done':'')+'"><input type="checkbox" '+(x.done?'checked':'')+' onchange="finishTask('+i+',this.checked)"><div class="body">'+escapeHtml(x.text)+'<small>'+escapeHtml(x.date||'Sin fecha')+' '+escapeHtml(x.time||'')+'</small></div><button class="action danger" onclick="deleteTask('+i+')">×</button></div>';}el.innerHTML=s;}
+ window.finishTask=function(i,v){tasks[i].done=v;write('organizer_tasks',tasks);renderTasks();};window.deleteTask=function(i){tasks.splice(i,1);write('organizer_tasks',tasks);renderTasks();};
+ window.saveNote=function(){var title=document.getElementById('noteTitle').value||'Nota sin título',body=document.getElementById('noteText').value;if(!body){alert('Escribe algo en la nota.');return;}notes.unshift({title:title,body:body,date:new Date().toLocaleString('es-ES')});write('organizer_notes',notes);clearNoteForm();renderNotes();};
+ window.clearNoteForm=function(){document.getElementById('noteTitle').value='';document.getElementById('noteText').value='';};
+ function renderNotes(){var el=document.getElementById('noteList');if(!notes.length){el.innerHTML='<div class="empty">Todavía no hay notas guardadas.</div>';return;}var s='';for(var i=0;i<notes.length;i++){s+='<div class="note"><strong>'+escapeHtml(notes[i].title)+'</strong><div style="white-space:pre-wrap">'+escapeHtml(notes[i].body)+'</div><small class="muted">'+escapeHtml(notes[i].date)+'</small><div style="margin-top:8px"><button class="action light" onclick="editNote('+i+')">Editar</button> <button class="action danger" onclick="deleteNote('+i+')">Eliminar</button></div></div>';}el.innerHTML=s;}
+ window.editNote=function(i){document.getElementById('noteTitle').value=notes[i].title;document.getElementById('noteText').value=notes[i].body;notes.splice(i,1);write('organizer_notes',notes);renderNotes();};window.deleteNote=function(i){if(confirm('¿Eliminar esta nota?')){notes.splice(i,1);write('organizer_notes',notes);renderNotes();}};
+ var savedUrl=read('organizer_calendar_url','');document.getElementById('calendarUrl').value=savedUrl;if(savedUrl)renderCalendar(savedUrl);
+ function renderCalendar(url){var area=document.getElementById('calendarArea');if(url.indexOf('http')!==0){area.innerHTML='<div class="empty">La URL no parece válida.</div>';return;}area.innerHTML='<iframe id="calendarFrame" src="'+escapeHtml(url)+'" frameborder="0" scrolling="no"></iframe>';}
+ window.saveCalendar=function(){var u=document.getElementById('calendarUrl').value.replace(/^\s+|\s+$/g,'');if(!u){alert('Pega la URL de inserción de Google Calendar.');return;}write('organizer_calendar_url',u);renderCalendar(u);};
+ window.openGoogleCalendar=function(){window.open('https://calendar.google.com/calendar/','_blank');};
+ window.createEvent=function(){var title=document.getElementById('eventTitle').value,date=document.getElementById('eventDate').value,start=document.getElementById('eventStart').value,end=document.getElementById('eventEnd').value;if(!title||!date||!start){alert('Indica al menos título, fecha y hora de inicio.');return;}calendarEvents.push({title:title,date:date,start:start,end:end||'',id:String(new Date().getTime())});write('organizer_events',calendarEvents);document.getElementById('eventTitle').value='';renderLocalCalendar();var a=date.replace(/-/g,'')+'T'+start.replace(':','')+'00';var b=end?date.replace(/-/g,'')+'T'+end.replace(':','')+'00':'';var url='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(title)+'&dates='+a+'/'+b;window.open(url,'_blank');};
+ function dateKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+ function sameDay(a,b){return dateKey(a)===dateKey(b);}
+ function eventsFor(d){var k=dateKey(d),out=[];for(var i=0;i<calendarEvents.length;i++){if(calendarEvents[i].date===k)out.push(calendarEvents[i]);}out.sort(function(a,b){return (a.start||'').localeCompare(b.start||'');});return out;}
+ function monthName(d){return d.toLocaleDateString('es-ES',{month:'long',year:'numeric'});}
+ window.setCalendarView=function(v){calendarMode=v;renderLocalCalendar();};
+ window.calendarToday=function(){calendarCursor=new Date();renderLocalCalendar();};
+ window.moveCalendar=function(delta){if(calendarMode==='month')calendarCursor.setMonth(calendarCursor.getMonth()+delta);else if(calendarMode==='week')calendarCursor.setDate(calendarCursor.getDate()+delta*7);else calendarCursor.setDate(calendarCursor.getDate()+delta);renderLocalCalendar();};
+ function eventMarkup(ev){return '<div class="cal-event">'+(ev.start?escapeHtml(ev.start)+' ':'')+escapeHtml(ev.title)+'</div>';}
+ function renderLocalCalendar(){var heading=document.getElementById('calendarHeading'),area=document.getElementById('calendarView');if(!heading||!area)return;var html='',days=['L','M','X','J','V','S','D'],base=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth(),calendarCursor.getDate());if(calendarMode==='month'){heading.innerHTML=monthName(base);var first=new Date(base.getFullYear(),base.getMonth(),1),offset=(first.getDay()+6)%7,start=new Date(first);start.setDate(first.getDate()-offset);html='<div class="cal-grid">';for(var h=0;h<7;h++)html+='<div class="cal-day">'+days[h]+'</div>';for(var n=0;n<42;n++){var d=new Date(start);d.setDate(start.getDate()+n);var evs=eventsFor(d),cl='cal-cell'+(sameDay(d,new Date())?' today':'')+(d.getMonth()===base.getMonth()?'':' muted');html+='<div class="'+cl+'"><div>'+d.getDate()+'</div>';for(var q=0;q<evs.length&&q<2;q++)html+=eventMarkup(evs[q]);html+='</div>';}html+='</div>';}else{var firstDay=new Date(base);if(calendarMode==='week'){firstDay.setDate(base.getDate()-((base.getDay()+6)%7));heading.innerHTML='Semana del '+firstDay.toLocaleDateString('es-ES',{day:'numeric',month:'short'});for(var w=0;w<7;w++){var wd=new Date(firstDay);wd.setDate(firstDay.getDate()+w);html+=agendaMarkup(wd);}}else{heading.innerHTML=base.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});html=agendaMarkup(base);}}area.innerHTML=html||'<div class="empty">No hay eventos para mostrar.</div>';}
+ function agendaMarkup(d){var evs=eventsFor(d),out='<div style="font-weight:650;margin:12px 0 4px">'+d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'short'})+'</div>';if(!evs.length)return out+'<div class="muted" style="padding:7px 0 10px">Sin eventos</div>';for(var i=0;i<evs.length;i++){out+='<div class="agenda-row"><div class="agenda-time">'+escapeHtml(evs[i].start||'')+'</div><div class="agenda-content"><strong>'+escapeHtml(evs[i].title)+'</strong>'+(evs[i].end?'<div class="muted">Hasta '+escapeHtml(evs[i].end)+'</div>':'')+'</div></div>';}return out;}
+ function applyTheme(theme){document.body.className='';if(theme==='dark'||theme==='blue'||theme==='lavender')document.body.className='theme-'+theme;else if(theme&&theme.charAt(0)==='#'){document.body.style.background=theme;return;}document.body.style.background='';}
+ var savedTheme=read('organizer_theme','light');applyTheme(savedTheme);
+ function applySavedPhoto(){var data=read('organizer_background_photo','');if(data){document.body.style.backgroundImage='url("'+data+'")';document.body.className=(document.body.className+' photo-background').replace(/^\\s+|\\s+$/g,'');document.getElementById('backgroundPreview').innerHTML='Fotografía de fondo guardada.';}else{document.body.style.backgroundImage='';document.body.className=document.body.className.replace(/\\bphoto-background\\b/g,'').replace(/^\\s+|\\s+$/g,'');}}
+ applySavedPhoto();
+ window.applyPhotoBackground=function(){var f=document.getElementById('backgroundFile').files[0];if(!f){alert('Primero selecciona una fotografía.');return;}if(!f.type||f.type.indexOf('image/')!==0){alert('Selecciona un archivo de imagen.');return;}var reader=new FileReader();reader.onload=function(e){try{write('organizer_background_photo',e.target.result);applySavedPhoto();}catch(err){alert('No se pudo aplicar la fotografía. Prueba con una imagen de menor tamaño.');}};reader.onerror=function(){alert('No se pudo leer el archivo seleccionado.');};reader.readAsDataURL(f);};
+ window.removePhotoBackground=function(){write('organizer_background_photo','');applySavedPhoto();document.getElementById('backgroundFile').value='';};
+ window.setTheme=function(theme){write('organizer_theme',theme);applyTheme(theme);};
+ window.setCustomTheme=function(){var c=document.getElementById('customColor').value;write('organizer_theme',c);applyTheme(c);};
+ var savedYT=read('organizer_youtube_id','');
+ function extractYouTubeId(v){v=(v||'').replace(/^\\s+|\\s+$/g,'');var m=v.match(/(?:youtube\\.com\\/(?:watch\\?v=|embed\\/|shorts\\/)|youtu\\.be\\/)([A-Za-z0-9_-]{11})/);if(m)return m[1];if(/^[A-Za-z0-9_-]{11}$/.test(v))return v;return '';}
+ function renderYT(id){document.getElementById('youtubePlayer').innerHTML='<iframe width="100%" height="150" src="https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1&rel=0" title="YouTube player" frameborder="0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';document.getElementById('musicDock').style.display='block';}
+ if(savedYT)renderYT(savedYT);
+ window.loadYouTube=function(){var id=extractYouTubeId(document.getElementById('youtubeUrl').value);if(!id){alert('No reconozco el enlace. Pega un enlace normal de YouTube o el ID del vídeo.');return;}write('organizer_youtube_id',id);renderYT(id);};
+ window.stopYouTube=function(){write('organizer_youtube_id','');document.getElementById('youtubePlayer').innerHTML='';document.getElementById('musicDock').style.display='none';};
+ window.minimizeMusic=function(){var d=document.getElementById('musicDock');d.style.display='none';};
+ var sum=document.getElementById('summary'),pending=0;for(var j=0;j<tasks.length;j++){if(!tasks[j].done)pending++;}sum.innerHTML='Tienes <strong>'+pending+'</strong> tarea(s) pendiente(s) y <strong>'+alarms.filter(function(a){return a.on;}).length+'</strong> alarma(s) activada(s).';
+})();
+</script>
+</body>
+</html>
