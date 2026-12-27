@@ -774,6 +774,7 @@ body.dark #habitChart .bar:not(.missing):not(.zero){background:linear-gradient(1
 </section>
 <section id="tasks" class="section">
  <div class="section-heading secondary-heading"><div class="section-title"><h2>Mis tareas</h2></div><button class="btn" onclick="newTask()">+ Nueva tarea</button></div>
+ <div class="row between" style="margin:0 0 10px"><span class="muted" id="tasksSyncStatus" role="status">Solo en este dispositivo</span><button class="link" id="tasksSyncNow" onclick="personalSyncNow()" disabled>Actualizar</button><button class="link" id="tasksSyncResolve" onclick="personalSyncResolve()" hidden>Resolver cambios</button></div>
  <div class="grid task-layout"><div class="card task-sidebar"><div class="task-summary photo-notes"><h3>Hoy</h3><div id="taskTodayNumbers" class="task-summary-number">0 / 0</div><div class="muted">Tareas completadas</div><div class="progress"><div id="taskTodayProgress" style="width:0%"></div></div></div><div id="taskTabs" class="segment"><button onclick="taskFilter('today')" data-v="today" class="selected"><span>Hoy</span><span class="task-count" data-count="today"></span></button><button onclick="taskFilter('tomorrow')" data-v="tomorrow"><span>Mañana</span><span class="task-count" data-count="tomorrow"></span></button><button onclick="taskFilter('week')" data-v="week"><span>Semana</span><span class="task-count" data-count="week"></span></button><button onclick="taskFilter('late')" data-v="late"><span>Atrasadas</span><span class="task-count" data-count="late"></span></button><button onclick="taskFilter('all')" data-v="all"><span>Todas</span><span class="task-count" data-count="all"></span></button><button onclick="taskFilter('done')" data-v="done"><span>Completadas</span><span class="task-count" data-count="done"></span></button></div></div><div class="card task-content"><div class="card-head"><h3 id="taskListHeading">Hoy</h3><small id="taskListCount"></small></div><div id="taskList"></div></div></div>
 </section>
 <section id="calendar" class="section">
@@ -816,7 +817,7 @@ body.dark #habitChart .bar:not(.missing):not(.zero){background:linear-gradient(1
 'use strict';
 var $=function(id){return document.getElementById(id);};
 function read(key,fallback){try{var v=localStorage.getItem('organizer_'+key);return v===null?fallback:JSON.parse(v);}catch(e){return fallback;}}
-function write(key,val){try{if(typeof syncArrays!=='undefined'&&syncArrays&&syncArrays.indexOf(key)>=0&&Array.isArray(val))sNormalize(val);localStorage.setItem('organizer_'+key,JSON.stringify(val));if(typeof syncFields!=='undefined'&&syncFields&&syncFields.indexOf(key)>=0)sSchedule(950);return true;}catch(e){alert('No se pudo guardar el cambio. Comprueba el espacio disponible del navegador.');return false;}}
+function write(key,val){try{if(typeof syncArrays!=='undefined'&&syncArrays&&syncArrays.indexOf(key)>=0&&Array.isArray(val))sNormalize(val);localStorage.setItem('organizer_'+key,JSON.stringify(val));if(typeof syncFields!=='undefined'&&syncFields&&syncFields.indexOf(key)>=0)sSchedule(400);return true;}catch(e){alert('No se pudo guardar el cambio. Comprueba el espacio disponible del navegador.');return false;}}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function val(id){return $(id).value;}function set(id,v){$(id).value=v==null?'':v;}function txt(id,v){$(id).textContent=v;}function html(id,v){$(id).innerHTML=v;}
 function pad(n){return n<10?'0'+n:String(n);}
@@ -832,7 +833,7 @@ function message(s){txt('toast',s);$('toast').style.display='block';clearTimeout
 function empty(s){return '<div class="empty">'+esc(s)+'</div>';}
 window.openExternal=function(url){var w=window.open(url,'_blank');if(w)try{w.opener=null;}catch(e){}else location.href=url;};
 function modal(title,body){txt('modalTitle',title);html('modalBody',body);$('modal').classList.add('open');}
-window.closeModal=function(){$('modal').classList.remove('open');};
+window.closeModal=function(){$('modal').classList.remove('open');sRequestRefresh(false);};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
 var tasks=read('tasks',[]),notes=read('notes',[]),events=read('events',[]),alarms=read('alarms',[]),habits=read('habits',null),habitLogs=read('habit_logs',{}),activityLogs=read('activity_logs',[]),goals=read('activity_goals',{}),favorites=read('youtube_favorites',[]),world=read('world_zones',['Europe/Madrid','Europe/London','America/New_York']);
 var names={walk:'Caminar',hike:'Senderismo',bike:'Bicicleta'};
@@ -977,7 +978,7 @@ function gEventStatus(e){if(e.googleRemote)return 'Google Calendar'+(gConnected(
 window.viewGoogleEvent=function(i){var e=gCache.events[i];if(!e)return;gDeleteSelection=Object.assign({},e);modal('Cita de Google Calendar','<div class="stack"><h3>'+esc(e.title)+'</h3><div class="muted">'+esc(human(e.date,false))+' · '+esc(e.start||'Todo el día')+(e.end?' – '+esc(e.end):'')+'</div>'+(e.location?'<p>'+esc(e.location)+'</p>':'')+(e.description?'<p style="white-space:pre-wrap;overflow-wrap:break-word">'+esc(e.description)+'</p>':'')+'<p class="notice">Esta cita procede de Google Calendar. Los cambios que realices allí aparecerán aquí al actualizar.</p>'+(e.recurring?'<p class="muted">Es una cita repetitiva. Eliminar solo afectará a esta ocurrencia.</p>':'')+'<div class="row"><button class="secondary" onclick="closeModal()">Cerrar</button><button class="danger" onclick="deleteRemoteGoogle()">Eliminar cita</button></div>'+(e.htmlLink?'<button class="secondary" onclick="openRemoteEvent()">Abrir en Google ↗</button>':'')+'</div>');};
 window.openRemoteEvent=function(){var e=gDeleteSelection;if(e&&e.htmlLink&&/^https:\/\/calendar\.google\.com\//.test(e.htmlLink))openExternal(e.htmlLink);};
 
-window.go=function(p){if(!$(p))return;markActivity();var all=document.querySelectorAll('main .section');for(var i=0;i<all.length;i++)all[i].classList.toggle('active',all[i].id===p);var nav=document.querySelectorAll('[data-page]');for(var j=0;j<nav.length;j++)nav[j].classList.toggle('active',nav[j].getAttribute('data-page')===((p==='weather'||p==='shop')?'home':p));page=p;window.scrollTo(0,0);if(p==='home')renderHome();if(p==='weather'){renderForecast();if(weatherPlace&&!weatherBusy&&(!weatherCacheMatches(weatherPlace,weatherCache)||!Array.isArray(weatherCache.days)||!weatherCache.days.length||weatherCache.days.some(function(d){return !Array.isArray(d.hours)||d.hours.length!==24;})||Date.now()-weatherCache.fetched>900000||!weatherCache.days.some(function(d){return d.date===forecastDate(weatherCache);})||!weatherCache.days.some(function(d){return d.date===key(offset(date(forecastDate(weatherCache)),1));})))refreshWeather();}if(p==='tasks')renderTasks();if(p==='calendar'){renderCalendar();gRender();refreshGoogle(false,calSelected);}if(p==='habits')habitTab('evolution');if(p==='notes')renderNotes();if(p==='shop'){renderShop();sSync(false);}if(p==='alarms'){renderAlarms();renderWorld();}if(p==='music')renderFavorites();moveMusic();};
+window.go=function(p){if(!$(p))return;markActivity();var all=document.querySelectorAll('main .section');for(var i=0;i<all.length;i++)all[i].classList.toggle('active',all[i].id===p);var nav=document.querySelectorAll('[data-page]');for(var j=0;j<nav.length;j++)nav[j].classList.toggle('active',nav[j].getAttribute('data-page')===((p==='weather'||p==='shop')?'home':p));page=p;window.scrollTo(0,0);if(p==='home')renderHome();if(p==='weather'){renderForecast();if(weatherPlace&&!weatherBusy&&(!weatherCacheMatches(weatherPlace,weatherCache)||!Array.isArray(weatherCache.days)||!weatherCache.days.length||weatherCache.days.some(function(d){return !Array.isArray(d.hours)||d.hours.length!==24;})||Date.now()-weatherCache.fetched>900000||!weatherCache.days.some(function(d){return d.date===forecastDate(weatherCache);})||!weatherCache.days.some(function(d){return d.date===key(offset(date(forecastDate(weatherCache)),1));})))refreshWeather();}if(p==='tasks')renderTasks();if(p==='calendar'){renderCalendar();gRender();refreshGoogle(false,calSelected);}if(p==='habits')habitTab('evolution');if(p==='notes')renderNotes();if(p==='shop')renderShop();if(p==='alarms'){renderAlarms();renderWorld();}if(p==='music')renderFavorites();moveMusic();sRequestRefresh(false);};
 function taskMatches(t,k){return !t.date||t.date===k;}
 function todayTasks(){var k=today();return tasks.map(function(t,i){return {t:t,i:i};}).filter(function(o){return taskMatches(o.t,k);}).sort(function(a,b){return Number(a.t.done)-Number(b.t.done)||priorityRank(a.t.priority)-priorityRank(b.t.priority)||(a.t.time||'99').localeCompare(b.t.time||'99');});}
 function priorityRank(p){return p==='Alta'?0:p==='Baja'?2:1;}
@@ -988,9 +989,9 @@ function taskFilterMatches(t,v,k,tm,week){if(v==='all')return true;if(v==='done'
 function updateTaskSection(list,k,tm,week){var td=todayTasks(),n=td.filter(function(o){return o.t.done;}).length;txt('taskTodayNumbers',n+' / '+td.length);$('taskTodayProgress').style.width=(td.length?n/td.length*100:0)+'%';var headings={today:'Hoy, '+human(k,false).split(',').pop().trim(),tomorrow:'Mañana',week:'Esta semana',late:'Atrasadas',all:'Todas las tareas',done:'Completadas'};txt('taskListHeading',headings[taskView]);txt('taskListCount',list.length+' '+(list.length===1?'tarea':'tareas'));var buttons=$('taskTabs').querySelectorAll('[data-count]');for(var i=0;i<buttons.length;i++){var v=buttons[i].getAttribute('data-count');buttons[i].textContent=tasks.filter(function(t){return taskFilterMatches(t,v,k,tm,week);}).length;}}
 function renderTasks(){var k=today(),tm=key(offset(new Date(),1)),week=key(offset(new Date(),6)),list=tasks.map(function(t,i){return {t:t,i:i};}).filter(function(o){var t=o.t;if(taskView==='all')return true;if(taskView==='done')return t.done;if(t.done)return false;if(taskView==='today')return taskMatches(t,k);if(taskView==='tomorrow')return t.date===tm;if(taskView==='late')return t.date&&t.date<k;return t.date>=k&&t.date<=week;}).sort(function(a,b){return Number(a.t.done)-Number(b.t.done)||(a.t.date||k).localeCompare(b.t.date||k)||priorityRank(a.t.priority)-priorityRank(b.t.priority)||(a.t.time||'99').localeCompare(b.t.time||'99');});updateTaskSection(list,k,tm,week);html('taskList',list.length?list.map(function(o){var t=o.t;return '<div class="list-row task-row '+(t.done?'done':'')+'"><input aria-label="Completar" type="checkbox" '+(t.done?'checked':'')+' onchange="finishTask('+o.i+',this.checked)"><div class="fill"><strong>'+esc(t.text)+'</strong><div class="task-meta">'+esc(t.date?human(t.date,true):'Sin fecha')+' '+esc(t.time||'')+(t.repeat&&t.repeat!=='none'?' · Repetitiva':'')+'<span class="priority-tag priority-'+(t.priority==='Alta'?'high':t.priority==='Baja'?'low':'medium')+'">'+esc(t.priority||'Media')+'</span></div></div><button class="secondary" onclick="newTask('+o.i+')">Editar</button><button class="danger" onclick="deleteTask('+o.i+')" aria-label="Eliminar tarea">×</button></div>';}).join(''):empty('No hay tareas en esta lista.'));}
 window.newTask=function(i){editTask=typeof i==='number'?i:-1;var t=editTask>=0?tasks[editTask]:{};modal(editTask>=0?'Editar tarea':'Nueva tarea','<form class="stack" onsubmit="saveTask();return false"><label class="field">Tarea<input id="taskText" required type="text" value="'+esc(t.text||'')+'" placeholder="¿Qué tienes que hacer?"></label><div class="fields"><label class="field">Fecha<input type="date" id="taskDate" value="'+esc(t.date||today())+'"></label><label class="field">Hora (opcional)<input type="time" id="taskTime" value="'+esc(t.time||'')+'"></label><label class="field">Prioridad<select id="taskPriority"><option>Alta</option><option>Media</option><option>Baja</option></select></label><label class="field">Repetir<select id="taskRepeat"><option value="none">Nunca</option><option value="daily">Cada día</option><option value="weekly">Cada semana</option><option value="monthly">Cada mes</option></select></label></div><label class="row"><input type="checkbox" id="taskAlert" '+(t.alert?'checked':'')+'>Aviso a la hora indicada (app abierta)</label><button class="btn" type="submit">Guardar tarea</button></form>');set('taskPriority',t.priority||'Media');set('taskRepeat',t.repeat||'none');};
-window.saveTask=function(){var text=val('taskText').trim();if(!text)return;var t={id:editTask>=0?(tasks[editTask].id||sRowId()):sRowId(),text:text,date:val('taskDate'),time:val('taskTime'),priority:val('taskPriority'),repeat:val('taskRepeat'),alert:$('taskAlert').checked,done:editTask>=0?!!tasks[editTask].done:false};if(t.repeat!=='none'&&!t.date){alert('Selecciona una fecha para repetir la tarea.');return;}if(t.alert&&(!t.time||!t.date)){alert('Selecciona fecha y hora para recibir un aviso.');return;}if(editTask>=0)tasks[editTask]=t;else tasks.push(t);write('tasks',tasks);closeModal();renderHomeTasks();renderTasks();message('Tarea guardada');};
-window.finishTask=function(i,v){var t=tasks[i];if(!t)return;if(v&&!t.done&&t.repeat&&t.repeat!=='none'){var d=date(t.date||today()),next;if(t.repeat==='daily')next=offset(d,1);else if(t.repeat==='weekly')next=offset(d,7);else{next=new Date(d.getFullYear(),d.getMonth()+1,1);next.setDate(Math.min(d.getDate(),new Date(next.getFullYear(),next.getMonth()+1,0).getDate()));}var k=key(next);if(!tasks.some(function(x){return !x.done&&x.text===t.text&&x.date===k&&x.repeat===t.repeat;})){tasks.push({id:'repeat-'+sHash((t.id||sRowId())+'|'+k),text:t.text,date:k,time:t.time,priority:t.priority,repeat:t.repeat,alert:t.alert,done:false});}}t.done=v;write('tasks',tasks);renderHomeTasks();renderTasks();};
-window.deleteTask=function(i){if(confirm('¿Eliminar esta tarea?')){tasks.splice(i,1);write('tasks',tasks);renderHomeTasks();renderTasks();}};
+window.saveTask=function(){var text=val('taskText').trim();if(!text)return;if(editTask>=0&&!tasks[editTask]){alert('La tarea ya no está disponible. Vuelve a abrir la lista.');return;}var t={id:editTask>=0?(tasks[editTask].id||sRowId()):sRowId(),text:text,date:val('taskDate'),time:val('taskTime'),priority:val('taskPriority'),repeat:val('taskRepeat'),alert:$('taskAlert').checked,done:editTask>=0?!!tasks[editTask].done:false};if(t.repeat!=='none'&&!t.date){alert('Selecciona una fecha para repetir la tarea.');return;}if(t.alert&&(!t.time||!t.date)){alert('Selecciona fecha y hora para recibir un aviso.');return;}var next=sCopy(tasks);if(editTask>=0)next[editTask]=t;else next.push(t);if(!write('tasks',next))return;tasks=next;closeModal();renderHomeTasks();renderTasks();message('Tarea guardada');};
+window.finishTask=function(i,v){var nextTasks=sCopy(tasks),t=nextTasks[i];if(!t)return;if(v&&!t.done&&t.repeat&&t.repeat!=='none'){var d=date(t.date||today()),next;if(t.repeat==='daily')next=offset(d,1);else if(t.repeat==='weekly')next=offset(d,7);else{next=new Date(d.getFullYear(),d.getMonth()+1,1);next.setDate(Math.min(d.getDate(),new Date(next.getFullYear(),next.getMonth()+1,0).getDate()));}var k=key(next);if(!nextTasks.some(function(x){return !x.done&&x.text===t.text&&x.date===k&&x.repeat===t.repeat;})){nextTasks.push({id:'repeat-'+sHash((t.id||sRowId())+'|'+k),text:t.text,date:k,time:t.time,priority:t.priority,repeat:t.repeat,alert:t.alert,done:false});}}t.done=v;if(write('tasks',nextTasks))tasks=nextTasks;renderHomeTasks();renderTasks();};
+window.deleteTask=function(i){if(!tasks[i])return;if(confirm('¿Eliminar esta tarea?')){var next=sCopy(tasks);next.splice(i,1);if(!write('tasks',next))return;tasks=next;renderHomeTasks();renderTasks();}};
 function startOf(e){if(typeof e.startMs==='number')return e.startMs;var d=date(e.date),hm=String(e.start||'00:00').split(':');d.setHours(+hm[0],+hm[1],0,0);return d.getTime();}
 function nextEvent(){var now=Date.now(),list=combinedEvents().map(function(o){return o.e;}).filter(function(e){return startOf(e)>=now;}).sort(function(a,b){return startOf(a)-startOf(b);});return list[0];}
 function countdown(ms){var m=Math.max(0,Math.ceil(ms/60000)),d=Math.floor(m/1440),h=Math.floor((m%1440)/60),r=m%60;if(m===0)return 'Comienza ahora';if(d)return 'En '+d+' d'+(h?' '+h+' h':'');if(h)return 'En '+h+' h'+(r?' '+r+' min':'');return 'En '+r+' min';}
@@ -1010,7 +1011,7 @@ window.deleteEvent=function(){if(editEvent<0)return;if(gDeleteBusy||gSyncBusy||g
 function validCalendar(u){return /^https:\/\/calendar\.google\.com\/calendar\/embed\?/i.test(u);}
 function renderEmbed(){var u=read('calendar_url','');set('calendarUrl',u);html('calendarArea',validCalendar(u)?'<iframe title="Google Calendar" src="'+esc(u)+'" style="width:100%;height:330px;border:0;border-radius:10px"></iframe>':'');}
 window.saveCalendar=function(){var u=val('calendarUrl').trim();if(!validCalendar(u)){alert('Usa una URL de inserción https://calendar.google.com/calendar/embed?…');return;}write('calendar_url',u);renderEmbed();message('URL guardada');};window.clearCalendar=function(){write('calendar_url','');renderEmbed();};
-window.clearNoteForm=function(){editNote=-1;set('noteTitle','');set('noteText','');txt('noteFormTitle','Nueva nota');renderNotes();};
+window.clearNoteForm=function(){editNote=-1;set('noteTitle','');set('noteText','');txt('noteFormTitle','Nueva nota');renderNotes();sRequestRefresh(false);};
 window.saveNote=function(){var body=val('noteText').trim(),title=val('noteTitle').trim()||'Nota sin título';if(!body){alert('Escribe algo en la nota.');return;}var o={id:editNote>=0?(notes[editNote].id||sRowId()):sRowId(),modifiedMs:Date.now(),title:title,body:body,date:new Date().toLocaleString('es-ES'),favorite:editNote>=0?!!notes[editNote].favorite:false};if(editNote>=0)notes[editNote]=o;else notes.unshift(o);write('notes',notes);clearNoteForm();renderNotes();message('Nota guardada');};
 window.editNote=function(i,focus){var n=notes[i];editNote=i;set('noteTitle',n.title);set('noteText',n.body);txt('noteFormTitle','Editar nota');renderNotes();if(focus!==false)$('noteTitle').focus();};
 window.deleteNote=function(i){if(confirm('¿Eliminar esta nota?')){notes.splice(i,1);write('notes',notes);clearNoteForm();renderNotes();}};
@@ -1260,6 +1261,8 @@ var syncFields=['tasks','notes','habits','habit_logs','activity_logs','activity_
 var syncArrays=['tasks','notes','habits','activity_logs'];
 var syncConfig=read('personal_sync_config_v1',null),syncMeta=read('personal_sync_meta_v1',null);
 var syncBusy=false,syncTimer=0,syncPending=false,syncStatus='',syncConflict=0,syncSerial=0,syncRetryAt=0;
+/* V15: background refresh while the app remains visible, including Inicio. */
+var syncPollMs=20000,syncWakeTimer=0,syncLastStart=0;
 function sHas(o,k){return o!=null&&Object.prototype.hasOwnProperty.call(o,k);}
 function sObject(o){return !!o&&typeof o==='object'&&!Array.isArray(o);}
 function sSafe(k){return k!=='__proto__'&&k!=='constructor'&&k!=='prototype';}
@@ -1313,6 +1316,7 @@ function sRefreshPanel(){
  var status=$('personalSyncStatus');if(!status)return;
  var label=syncStatus||(sConfigured()?'Preparado para sincronizar.':'Sin conexión configurada. Los datos se guardan en este dispositivo.');txt('personalSyncStatus',label);if($('notesSyncStatus')){txt('notesSyncStatus',sConfigured()?label:'Solo en este dispositivo');$('notesSyncNow').disabled=!sConfigured()||syncBusy;}
  if($('shopSyncStatus')){txt('shopSyncStatus',sConfigured()?label:'Solo en este dispositivo');$('shopSyncNow').disabled=!sConfigured()||syncBusy;$('shopSyncResolve').hidden=!syncConflict;}
+ if($('tasksSyncStatus')){txt('tasksSyncStatus',sConfigured()?label:'Solo en este dispositivo');$('tasksSyncNow').disabled=!sConfigured()||syncBusy;$('tasksSyncResolve').hidden=!syncConflict;}
  $('personalSyncNow').disabled=!sConfigured()||syncBusy;
  $('personalSyncDisconnect').hidden=!sConfigured();
  $('personalSyncResolve').hidden=!syncConflict;
@@ -1327,7 +1331,7 @@ function sSync(manual,choose){
  if(syncConflict&&!choose){if(manual){syncStatus='Hay cambios incompatibles. Pulsa Resolver cambios.';sRefreshPanel();}return;}
  if(!manual&&(document.hidden||Date.now()<syncRetryAt))return;
  if(sEditing()){if(manual){syncStatus='Guarda o cancela la edición abierta antes de actualizar.';sRefreshPanel();}return;}
- clearTimeout(syncTimer);syncPending=false;syncBusy=true;syncStatus='Sincronizando…';sRefreshPanel();
+ clearTimeout(syncTimer);syncPending=false;syncBusy=true;syncLastStart=Date.now();syncStatus='Sincronizando…';sRefreshPanel();
  var serial=syncSerial,config=syncConfig;
  gBridgeHttp(config,{action:'personal_get'},function(err,st,remote){
   if(serial!==syncSerial)return;
@@ -1374,17 +1378,30 @@ window.personalSyncDisconnect=function(){
  if(syncBusy)return;
  if(!confirm('¿Desconectar este dispositivo? Las notas, tareas y lista de la compra se conservan aquí y en la nube.'))return;
  // Preserve metadata for reconnecting to the same store so deleted records cannot reappear.
- clearTimeout(syncTimer);syncPending=false;syncSerial++;syncConflict=0;
+ clearTimeout(syncTimer);clearTimeout(syncWakeTimer);syncPending=false;syncSerial++;syncConflict=0;
  if(!sLocalWrite('personal_sync_config_v1',null)){alert('No se pudo desconectar.');return;}
  syncConfig=null;set('personalSyncURL','');set('personalSyncKey','');syncStatus='Desconectado. Se conserva la copia local.';sRefreshPanel();
 };
+function sRequestRefresh(wake){
+ if(!sConfigured()||document.hidden||syncConflict)return;
+ if(wake)syncRetryAt=0;
+ clearTimeout(syncWakeTimer);
+ syncWakeTimer=setTimeout(function(){
+  syncWakeTimer=0;
+  if(!sConfigured()||document.hidden||syncBusy||sEditing())return;
+  if(syncPending||Date.now()-syncLastStart>=3000)sSync(false);
+ },120);
+}
 function sInit(){
  if(sConfigured())set('personalSyncURL',syncConfig.url);
  sRefreshPanel();
- setInterval(function(){if(!document.hidden)sSync(false);},45000);
- document.addEventListener('visibilitychange',function(){if(!document.hidden){syncRetryAt=0;sSync(false);}});
- window.addEventListener('online',function(){syncRetryAt=0;sSync(false);});
- if(sConfigured())setTimeout(function(){sSync(false);},800);
+ // Poll every 20 seconds, also on the main dashboard or in the app's own standby.
+ setInterval(function(){if(!document.hidden)sSync(false);},syncPollMs);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)sRequestRefresh(true);});
+ window.addEventListener('pageshow',function(){sRequestRefresh(true);});
+ window.addEventListener('focus',function(){sRequestRefresh(false);});
+ window.addEventListener('online',function(){sRequestRefresh(true);});
+ if(sConfigured())sRequestRefresh(true);
 }
 
 /* V14 — Compra: namespace independent in the synchronized activity_goals map.
