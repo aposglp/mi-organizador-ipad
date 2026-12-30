@@ -1792,10 +1792,10 @@ window.openStandby=function(){
  renderStandbyPhoto();renderStandbyClock(new Date());renderStandbyWeather();renderStandbyEvent(nextEvent());
  $('standbyScreen').focus();
 };
-window.closeStandby=function(){
+window.closeStandby=function(byKeyboard){
  if(!standbyActive)return;
  standbyActive=false;document.body.classList.remove('standby-active');$('standbyScreen').className='standby-screen';$('standbyScreen').setAttribute('aria-hidden','true');
- markActivity();go('home');$('standbyTrigger').focus();
+ markActivity();go('home');if(byKeyboard===true){$('standbyTrigger').focus();}else{$('standbyScreen').blur();$('standbyTrigger').blur();}
 };
 function tickStandby(d){
  if(standbyActive){renderStandbyClock(d);return;}
@@ -1803,7 +1803,7 @@ function tickStandby(d){
  if(document.hidden||page!=='home'||$('modal').classList.contains('open')||playing){markActivity();return;}
  if(standbyDelay&&Date.now()-lastActivity>=standbyDelay*60000)openStandby();
 }
-document.addEventListener('keydown',function(e){if(standbyActive&&(e.key==='Escape'||e.key==='Enter'||e.key===' ')){e.preventDefault();closeStandby();}});
+document.addEventListener('keydown',function(e){if(standbyActive&&(e.key==='Escape'||e.key==='Enter'||e.key===' ')){e.preventDefault();closeStandby(true);}});
 
 function showPhrase(){$('phraseToggle').checked=phraseOn;txt('dailyPhrase',phraseOn?phrases[Math.floor(date(today()).getTime()/86400000)%phrases.length]:'');}
 window.setPhrase=function(v){phraseOn=v;write('phrase_on',v);showPhrase();};
@@ -2308,7 +2308,7 @@ window.chooseForest=function(i){if([0,1,2].indexOf(i)<0)return;if(write('standby
 window.saveStandbyBed=function(){var v=val('spBedtime'),n=agendaMinute(v);if(n===null||(n>=420&&n<1080)){message('Elige una hora entre las 18:00 y las 06:59.');set('spBedtime',spBed);return;}if(write('standby_bedtime_v1',v))spBed=v;renderForestSettings();};
 window.saveStandbyDim=function(){var n=Math.max(8,Math.min(35,+val('spDim')||18));if(write('standby_dim_v1',n))spDim=n;renderForestSettings();};
 window.sleepNow=function(){if($('modal').classList.contains('open'))return;var wake=new Date();wake.setHours(7,0,0,0);if(wake.getTime()<=Date.now())wake.setDate(wake.getDate()+1);spWakeAt=wake.getTime();spManualSleep=true;if(!standbyActive)openStandby();else renderStandbyPhoto();renderVisualReminders(true);};
-var spCloseBase=window.closeStandby;window.closeStandby=function(){spManualSleep=false;spCloseBase();renderVisualReminders(true);};
+var spCloseBase=window.closeStandby;window.closeStandby=function(byKeyboard){spManualSleep=false;spCloseBase(byKeyboard);renderVisualReminders(true);};
 var spOpenBase=window.openStandby;window.openStandby=function(){spOpenBase();if(standbyActive){renderStandbyPhoto();renderVisualReminders(true);}};
 var spTickBase=tickStandby;tickStandby=function(d){spTickBase(d);if(standbyActive&&$('standbyScreen').getAttribute('data-mode')!==standbyMode(d)){renderStandbyPhoto();renderVisualReminders(true);}};
 /* Navigation wrappers initialized before normal startup. */
