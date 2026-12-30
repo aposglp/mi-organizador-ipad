@@ -1026,6 +1026,27 @@ body.dark #calendar .reading-month .today .cal-date>span:first-child{color:#3528
  #calendar .reading-month-legend span{margin-right:8px}
  #calendar .reading-selected-heading h3{font-size:20px}
 }
+
+/* Visual differentiation of GVA appointments; category and Google data unchanged. */
+#calendar .medical-self{--medical-color:#5e8068;--medical-bg:#e1eadf;--medical-ink:#314f3b;--cat:var(--medical-color)}
+#calendar .medical-gala{--medical-color:#a56586;--medical-bg:#f0dfe8;--medical-ink:#693e57;--cat:var(--medical-color)}
+body.dark #calendar .medical-self{--medical-color:#a0c4a4;--medical-bg:#354b3c;--medical-ink:#e0f0df}
+body.dark #calendar .medical-gala{--medical-color:#dda0bf;--medical-bg:#593c4c;--medical-ink:#f8e3ee}
+#calendar .agenda-dot.medical-self,#calendar .agenda-dot.medical-gala,
+#calendar .reading-month-dots i.medical-self,#calendar .reading-month-dots i.medical-gala,
+#calendar .reading-month-legend i.medical-self,#calendar .reading-month-legend i.medical-gala{
+ background:var(--medical-color)!important;
+}
+#calendar button.cal-event.medical-self,#calendar button.cal-event.medical-gala,
+#calendar button.reading-card-event.medical-self,#calendar button.reading-card-event.medical-gala,
+#calendar button.reading-timeline-event.medical-self,#calendar button.reading-timeline-event.medical-gala,
+#calendar button.reading-allday-event.medical-self,#calendar button.reading-allday-event.medical-gala{
+ background:var(--medical-bg)!important;color:var(--medical-ink)!important;
+ border-left:3px solid var(--medical-color)!important;
+}
+#calendar .cal-event.medical-self .calendar-event-time,#calendar .cal-event.medical-gala .calendar-event-time,
+#calendar .medical-self .reading-event-time,#calendar .medical-gala .reading-event-time,
+#calendar .medical-self small,#calendar .medical-gala small{color:inherit}
 </style><!-- Mi espacio v4: persistent calendar bridge, manual connection retained. -->
 <!-- Additional photographs: Unsplash (sunrise photo-1683085809775-d9ac53fcbe21; L.D.I.A coffee photo-1595434091143-b375ced5fe5c), OuiStock houseplant (plante-dinterieur-2.jpg). -->
 <link rel="apple-touch-icon" href="./mi_espacio_icono.png"><link rel="icon" type="image/png" href="./mi_espacio_icono.png"></head>
@@ -1304,7 +1325,16 @@ function eventsOn(k){return combinedEvents().filter(function(o){return o.e.date=
 window.setCalendarView=function(v){if(['day','week','month'].indexOf(v)<0)return;agendaRemember();if(v!==calView)calCursor=date(calSelected);calView=v;selected('calendarTabs',v);renderCalendar();};window.calendarToday=function(){calCursor=new Date();calSelected=today();renderCalendar();refreshGoogle(false);};
 window.moveCalendar=function(delta){if(calView==='month')calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);else calCursor=offset(calCursor,delta*(calView==='week'?7:1));calSelected=key(calCursor);renderCalendar();refreshGoogle(false,calSelected);};
 window.selectDay=function(k){calSelected=k;renderAgenda();};
-function eventRow(o){var e=o.e;return '<div class="list-row agenda-row"><div class="agenda-time">'+esc(e.start||'Día')+'</div><div class="fill"><div class="agenda-title"><span class="agenda-dot cat-'+esc(category(e.category))+'"></span><strong>'+esc(e.title)+'</strong></div><div class="muted">'+esc(e.end?'Hasta '+e.end:'')+(e.location?' · '+esc(e.location):'')+(gEventStatus(e)?' · '+esc(gEventStatus(e)):'')+'</div></div><button class="secondary" onclick="'+eventClick(o)+'">'+(o.remote?'Ver':'Editar')+'</button></div>';}
+function medicalAgendaClass(e){
+ var title=String(e&&e.title||''),m=/^\s*cita\s+para\s*:\s*(adri[aá]n|gala)(?=\s|[-–—]|$)/i.exec(title);
+ if(!m)return '';
+ return m[1].toLowerCase()==='gala'?'medical-gala':'medical-self';
+}
+function agendaColorClass(o,origin){
+ var medical=medicalAgendaClass(o.e);
+ return medical||('cat-'+category(o.e.category)+(origin&&o.remote?' google-origin':''));
+}
+function eventRow(o){var e=o.e;return '<div class="list-row agenda-row"><div class="agenda-time">'+esc(e.start||'Día')+'</div><div class="fill"><div class="agenda-title"><span class="agenda-dot '+esc(agendaColorClass(o,false))+'"></span><strong>'+esc(e.title)+'</strong></div><div class="muted">'+esc(e.end?'Hasta '+e.end:'')+(e.location?' · '+esc(e.location):'')+(gEventStatus(e)?' · '+esc(gEventStatus(e)):'')+'</div></div><button class="secondary" onclick="'+eventClick(o)+'">'+(o.remote?'Ver':'Editar')+'</button></div>';}
 function renderAgenda(){var cells=$('calendarView').querySelectorAll('[data-cal-date]');for(var i=0;i<cells.length;i++){var sel=cells[i].getAttribute('data-cal-date')===calSelected;cells[i].classList.toggle('selected-day',sel);var b=cells[i].querySelector('.cal-date');if(b)b.setAttribute('aria-pressed',sel?'true':'false');}txt('agendaHeading',human(calSelected,false));var es=eventsOn(calSelected);txt('agendaDayCount',readingCount(es.length));html('calendarAgenda',(es.length?es.map(eventRow).join(''):empty('Sin citas para este día.'))+'<button class="link" onclick="newEvent(undefined,calSelectedDate())">+ Cita para este día</button>');}
 window.calSelectedDate=function(){return calSelected;};
 function renderCalendar(){agendaRemember();var d=calCursor,k=key(d),out='',viewKey='';$('calendar').setAttribute('data-view',calView);$('calendarMonthSub').hidden=calView!=='month';if(calView==='month'){var month=d.toLocaleDateString('es-ES',{month:'long'});html('calendarHeading',esc(month.charAt(0).toUpperCase()+month.slice(1))+' <span class="reading-month-year">'+d.getFullYear()+'</span>');out=monthReading(d);}else{var weekly=calView==='week',days=agendaDays(d,weekly),style=weekly?agendaWeekStyle:agendaDayStyle;txt('calendarHeading',weekly?'Semana del '+human(days[0],true)+' al '+human(days[days.length-1],true):human(k,false));out=style==='hourly'?agendaTimeline(days,weekly):agendaCards(days,weekly);viewKey=calView+'|'+days[0];}html('calendarView',out);renderAgenda();agendaRestore(viewKey);}
@@ -1857,7 +1887,7 @@ function readingPrefs(){set('agendaDayStyle',agendaDayStyle);set('agendaWeekStyl
 window.setReadingAgendaStyle=function(mode,v){if((mode!=='day'&&mode!=='week')||(v!=='cards'&&v!=='hourly'))return;var storage='agenda_'+mode+'_style';if(!write(storage,v)){readingPrefs();return;}if(mode==='day')agendaDayStyle=v;else agendaWeekStyle=v;readingPrefs();renderCalendar();};
 window.setReadingWorldClock=function(v){if(!write('world_clock_visible',!!v)){readingPrefs();return;}worldClockVisible=!!v;readingPrefs();if(!worldClockVisible&&cTab==='world')clockTab('alarms');};
 function agendaDateHeader(k,add){var d=date(k),day=d.toLocaleDateString('es-ES',{weekday:'short'}),sel=k===calSelected;return '<div class="reading-day-head '+(k===today()?'is-today ':'')+(sel?'selected-day':'')+'" data-cal-date="'+esc(k)+'"><button class="reading-day-select" type="button" onclick="selectDay(\''+k+'\')" aria-label="'+esc(human(k,false))+'"><small>'+esc(day)+'</small><strong>'+d.getDate()+'</strong></button>'+(add?'<button class="reading-add-day" type="button" aria-label="Añadir cita '+esc(human(k,false))+'" onclick="newEvent(undefined,\''+k+'\')">+</button>':'')+'</div>';}
-function agendaEventButton(o,k,cls,sty){var e=o.e,label=(e.start||'Todo el día')+(e.end?' – '+e.end:'');return '<button type="button" class="'+cls+' cat-'+esc(category(e.category))+(o.remote?' google-origin':'')+'" '+(sty?'style="'+sty+'" ':'')+'onclick="'+eventClick(o)+'" title="'+esc(label+' · '+e.title+(e.location?' · '+e.location:''))+'" aria-label="'+esc(label+' · '+e.title)+'"><span class="reading-event-time">'+esc(label)+'</span><strong>'+esc(e.title)+'</strong>'+(e.location?'<small>'+esc(e.location)+'</small>':'')+'</button>';}
+function agendaEventButton(o,k,cls,sty){var e=o.e,label=(e.start||'Todo el día')+(e.end?' – '+e.end:'');return '<button type="button" class="'+cls+' '+esc(agendaColorClass(o,true))+'" '+(sty?'style="'+sty+'" ':'')+'onclick="'+eventClick(o)+'" title="'+esc(label+' · '+e.title+(e.location?' · '+e.location:''))+'" aria-label="'+esc(label+' · '+e.title)+'"><span class="reading-event-time">'+esc(label)+'</span><strong>'+esc(e.title)+'</strong>'+(e.location?'<small>'+esc(e.location)+'</small>':'')+'</button>';}
 function agendaMinute(v){if(!/^\d{2}:\d{2}$/.test(String(v||'')))return null;var a=String(v).split(':');return Math.max(0,Math.min(1440,+a[0]*60+(+a[1])));}
 function agendaInterval(o,k){var e=o.e;if(e.allDay||!e.start)return null;var s=agendaMinute(e.start),en=agendaMinute(e.end);if(s===null)return null;if(o.remote&&typeof e.startMs==='number'&&typeof e.endMs==='number'){var st=new Date(e.startMs),ed=new Date(e.endMs);s=e.date<k?0:st.getHours()*60+st.getMinutes();en=key(ed)>k?1440:ed.getHours()*60+ed.getMinutes();}else if(en===null||en<=s)en=s+60;return {o:o,start:Math.min(1439,Math.max(0,s)),end:Math.min(1440,Math.max(s+1,en===null?s+60:en))};}
 function agendaDays(d,weekly){var b=weekly?offset(d,-((d.getDay()+6)%7)):d,out=[];for(var i=0;i<(weekly?7:1);i++)out.push(key(offset(b,i)));return out;}
@@ -1884,12 +1914,12 @@ function monthReading(d){
  var out='<div class="cal-grid reading-month">';for(var j=0;j<7;j++)out+='<div class="cal-day '+(j>4?'weekend':'')+'">'+days[j]+'</div>';
  for(var n=0,ncells=Math.ceil((((first.getDay()+6)%7)+new Date(y,m+1,0).getDate())/7)*7;n<ncells;n++){
   var a=offset(begin,n),ak=key(a),ev=eventsOn(ak),wk=a.getDay()===0||a.getDay()===6;
-  out+='<div class="cal-cell '+(ak===today()?'today ':'')+(a.getMonth()!==m?'other ':'')+(wk?'weekend':'')+'" data-cal-date="'+esc(ak)+'"><button type="button" class="cal-date" onclick="selectDay(\''+ak+'\')" aria-pressed="'+(ak===calSelected?'true':'false')+'" aria-label="'+esc(human(ak,false)+', '+readingCount(ev.length))+'"><span>'+a.getDate()+'</span><span class="reading-month-count">'+(ev.length?ev.length:'')+'</span><span class="reading-month-dots" aria-hidden="true">'+ev.slice(0,3).map(function(o){return '<i class="cat-'+esc(category(o.e.category))+(o.remote?' google-origin':'')+'"></i>';}).join('')+(ev.length>3?'<small>+'+(ev.length-3)+'</small>':'')+'</span></button>';
-  for(var x=0;x<Math.min(2,ev.length);x++){var e=ev[x].e;out+='<button type="button" class="cal-event '+(ev[x].remote?'google-origin ':'')+'cat-'+esc(category(e.category))+'" onclick="'+eventClick(ev[x])+'" title="'+esc((e.start||'Todo el día')+' · '+e.title)+'"><span class="calendar-event-time">'+esc(e.start||'Día')+'</span><span class="calendar-event-name">'+esc(e.title)+'</span></button>';}
+  out+='<div class="cal-cell '+(ak===today()?'today ':'')+(a.getMonth()!==m?'other ':'')+(wk?'weekend':'')+'" data-cal-date="'+esc(ak)+'"><button type="button" class="cal-date" onclick="selectDay(\''+ak+'\')" aria-pressed="'+(ak===calSelected?'true':'false')+'" aria-label="'+esc(human(ak,false)+', '+readingCount(ev.length))+'"><span>'+a.getDate()+'</span><span class="reading-month-count">'+(ev.length?ev.length:'')+'</span><span class="reading-month-dots" aria-hidden="true">'+ev.slice(0,3).map(function(o){return '<i class="'+esc(agendaColorClass(o,true))+'"></i>';}).join('')+(ev.length>3?'<small>+'+(ev.length-3)+'</small>':'')+'</span></button>';
+  for(var x=0;x<Math.min(2,ev.length);x++){var e=ev[x].e;out+='<button type="button" class="cal-event '+esc(agendaColorClass(ev[x],true))+'" onclick="'+eventClick(ev[x])+'" title="'+esc((e.start||'Todo el día')+' · '+e.title)+'"><span class="calendar-event-time">'+esc(e.start||'Día')+'</span><span class="calendar-event-name">'+esc(e.title)+'</span></button>';}
   if(ev.length>2)out+='<button type="button" class="link reading-month-more" onclick="selectDay(\''+ak+'\')">+'+(ev.length-2)+' más</button>';
   out+='</div>';
  }
- return out+'</div><div class="reading-month-legend">'+['Personal','Trabajo','Familia','Salud','Cumpleaños','Google Calendar'].map(function(c){return '<span><i class="'+(c==='Google Calendar'?'google-origin':'cat-'+esc(c))+'"></i>'+esc(c)+'</span>';}).join('')+'</div>';
+ return out+'</div><div class="reading-month-legend">'+['Personal','Trabajo','Familia','Salud','Cumpleaños','Google Calendar'].map(function(c){return '<span><i class="'+(c==='Google Calendar'?'google-origin':'cat-'+esc(c))+'"></i>'+esc(c)+'</span>';}).join('')+'<span><i class="medical-self"></i>Salud · Adrián</span><span><i class="medical-gala"></i>Salud · Gala</span></div>';
 }
 
 var lastDate='',lastMinute='';
