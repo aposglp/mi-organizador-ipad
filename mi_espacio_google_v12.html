@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta id="appBuild" name="mi-espacio-version" content="2026123101"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><script>
+<head><meta charset="utf-8"><meta id="appBuild" name="mi-espacio-version" content="2027010101"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><script>
 if(/iPhone|iPod/.test(navigator.userAgent))document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content','black-translucent');
 </script><meta name="apple-mobile-web-app-title" content="Mi espacio"><meta name="theme-color" content="#e8ddd0"><title>Mi espacio</title>
 <style>
@@ -2962,6 +2962,50 @@ setTimeout(function(){checkReleases(false)},5000);setInterval(function(){checkRe
 })();
 
 sInit();applyReminderSettings();renderVisualReminders(true);liveStatus();
+(function(){
+ if(!navigator.standalone||!(/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)))return;
+ var away=false;
+ function changed(e){
+  var el=e.target;
+  if(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&el.type!=='search')el.setAttribute('data-resume-edit','1')
+ }
+ function watch(d){if(d){d.addEventListener('input',changed,true);d.addEventListener('change',changed,true)}}
+ watch(document);
+ var openLibrary=window.openBooks;
+ window.openBooks=function(){
+  if(bookFrame)return;
+  openLibrary();
+  if(bookFrame)bookFrame.addEventListener('load',function(){watch(this.contentDocument)})
+ };
+ function draft(){
+  if(bookFrame){
+   var d=bookFrame.contentDocument;
+   if(d&&d.querySelector('#modal [data-resume-edit], #modal video, #modal #title, #modal textarea, #area .sheet [data-resume-edit]'))return true
+  }
+  if($('modal').classList.contains('open')&&$('modalBody').querySelector('input,textarea,select,[contenteditable]'))return true;
+  if((page==='notes'||page==='habits')&&!bookFrame&&!$('modal').classList.contains('open')&&sEditing())return true;
+  return Array.prototype.some.call(document.querySelectorAll('main .section.active [data-resume-edit]'),function(el){return /^(text|password|url|number|textarea|email|tel)$/.test(el.type)&&el.offsetWidth&&el.value&&el.value!==el.defaultValue&&el.type!=='search'&&!/buscar/i.test(el.placeholder||'')})
+ }
+ function leave(){away=true}
+ function resume(e){
+  if(document.hidden||document.webkitHidden)return;
+  if(!away&&!(e&&e.persisted))return;
+  away=false;
+  if(standbyActive||draft())return;
+  if(bookFrame)window.bookExit();
+  if($('modal').classList.contains('open'))window.closeModal();
+  window.go('home');
+  scheduleHomeFit();
+  requestAnimationFrame(function(){if(page==='home'&&!bookFrame)window.scrollTo(0,0)})
+ }
+ function visibility(){if(document.hidden||document.webkitHidden)leave();else resume()}
+ document.addEventListener('visibilitychange',visibility,true);
+ document.addEventListener('webkitvisibilitychange',visibility,true);
+ window.addEventListener('pagehide',leave);
+ window.addEventListener('pageshow',resume);
+ window.addEventListener('focus',resume)
+})();
+
 (function(){
  var installed=Number($('appBuild').content),available=0,last=0,checking=false,loading=false,blocked=0,failed=false,restSince=0;
  var slot='mi_update_return',hour=3600000;
