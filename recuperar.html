@@ -1,0 +1,73 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'"><title>Mi espacio · Recuperación</title>
+<style>body{background:#f4ecdf;color:#452f24;font:16px/1.5 system-ui;margin:22px auto;padding:0 5%;max-width:680px}h1,h2{font:normal 30px Georgia}h2{font-size:22px;margin-top:0}section{padding:18px;border:1px solid #dfcfba;border-radius:20px;margin:15px 0;background:#fffaf2}button,input{box-sizing:border-box;font:inherit;width:100%;border:1px solid #dfcfba;border-radius:14px;padding:12px;margin:7px 0}button{background:#874e30;color:white}button:disabled{opacity:.55}small{color:#77513d}</style>
+<small>MI ESPACIO · SOLO LECTURA</small><h1>Recuperar una copia</h1>
+<p>Esta página no restaura ni sincroniza datos. Descarga las copias con contenido y consérvalas por separado.</p>
+<section><h2>En este navegador</h2><p id=local></p><p id=last></p><small id=status></small></section>
+<section><h2>Copia en la nube</h2><p>Utiliza el servicio de sincronización entre dispositivos. Las credenciales de Google Calendar corresponden a otro servicio.</p><div id=stored hidden><button id=use>Consultar con la vinculación guardada</button></div>
+<details id=manual><summary>Introducir los datos de sincronización</summary><p>Usa únicamente tu propia URL de Apps Script. La clave se envía al servicio indicado y no se guarda en esta página.</p>
+<label>URL de sincronización<input type=url id=url autocomplete=off autocapitalize=off spellcheck=false placeholder="https://script.google.com/macros/s/…/exec"></label>
+<label>Clave privada de sincronización<input type=password id=secret autocomplete=off></label><button id=query>Consultar copia</button></details><div role=status id=result></div></section>
+<p>Si la copia aparece vacía, conserva los archivos anteriores. Busca «mi_espacio_copia_» en Archivos y en iCloud Drive. Las copias contienen datos personales. No las subas a GitHub.</p>
+<script>
+'use strict';
+function gBridgeURL(s){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(String(s||''));}
+function gBridgeKey(s){return /^[a-f0-9]{64}$/.test(String(s||''));}
+function gBridgeHttp(config,packet,cb){
+ var xhr=new XMLHttpRequest(),done=false;function finish(err,st,d){if(done)return;done=true;cb(err,st,d);}
+ try{
+  // Restrict destination to a Google Apps Script production deployment.
+  if(!config||!gBridgeURL(config.url)||!gBridgeKey(config.key)){finish(new Error('Configuración'),401,null);return;}
+  packet.version=1;packet.key=config.key;
+  xhr.open('POST',config.url,true);xhr.timeout=55000;
+  // A CORS simple POST (not a custom Authorization header); the key is never in the URL.
+  xhr.setRequestHeader('Content-Type','text/plain;charset=UTF-8');
+  xhr.onload=function(){var r=null;try{r=JSON.parse(xhr.responseText);}catch(e){}
+   if(xhr.status<200||xhr.status>=300||!r||r.version!==1||typeof r.status!=='number'){finish(new Error('Respuesta no válida'),xhr.status===401||xhr.status===403?xhr.status:0,null);return;}
+   finish(r.status>=200&&r.status<300?null:new Error('HTTP '+r.status),r.status,r.data);
+  };
+  xhr.onerror=xhr.ontimeout=function(){finish(new Error('Sin conexión'),0,null);};
+  xhr.send(JSON.stringify(packet));
+ }catch(e){finish(e,0,null);}
+}
+var keys=['tasks','notes','events','alarms','habits','habit_logs','activity_logs','activity_goals','theme','background_photo','calendar_url','youtube_id','youtube_selection','youtube_favorites','world_zones','weather_place','weather_cache','phrase_on','automatic_theme','standby_delay','agenda_day_style','agenda_week_style','world_clock_visible'];
+var syncFields=['tasks','notes','habits','habit_logs','activity_logs','activity_goals'];
+var syncArrays=['tasks','notes','habits','activity_logs'];
+function sHas(o,k){return o!=null&&Object.prototype.hasOwnProperty.call(o,k);}
+function sObject(o){return !!o&&typeof o==='object'&&!Array.isArray(o);}
+function sSafe(k){return k!=='__proto__'&&k!=='constructor'&&k!=='prototype';}
+function sKeys(o){return sObject(o)?Object.keys(o).filter(sSafe):[];}
+function sValidId(x){return typeof x==='string'&&/^[A-Za-z0-9_.:-]{1,120}$/.test(x)&&sSafe(x);}
+function sValidData(d){if(!sObject(d)||Object.keys(d).length!==syncFields.length)return false;return syncFields.every(function(k){return sHas(d,k)&&sObject(d[k])&&Object.keys(d[k]).every(function(p){return sSafe(p)&&sObject(d[k][p])&&(syncArrays.indexOf(k)<0||(sValidId(p)&&d[k][p].id===p));});});}
+function sResponse(d){return d&&typeof d.store==='string'&&/^[a-f0-9-]{36}$/.test(d.store)&&typeof d.revision==='number'&&d.revision>=0&&Math.floor(d.revision)===d.revision&&sValidData(d.data);}
+function el(id){return document.getElementById(id)}
+function pack(d){var o={};syncFields.forEach(function(k){o[k]=syncArrays.indexOf(k)<0?d[k]:sKeys(d[k]).map(function(i){return d[k][i]})});return o}
+function out(id,d,label,filename){
+ var node=el(id),books=sKeys(d.activity_goals).filter(function(k){return k.indexOf('biblioteca:v1:libro:')===0}).length;
+ node.textContent=label+' · '+books+' libros · '+(d.notes||[]).length+' notas · '+(d.tasks||[]).length+' tareas · '+(d.activity_logs||[]).length+' registros de actividad.';
+ if(!Object.keys(d).some(function(k){return d[k]&&typeof d[k]==='object'&&Object.keys(d[k]).length}))return;
+ var btn=document.createElement('button');btn.textContent='Descargar copia · '+filename;
+ btn.onclick=function(){var date=new Date().toISOString(),blob=new Blob([JSON.stringify({app:'Mi espacio',version:3,created:date,data:d})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi_espacio_copia_'+filename+'_'+date.replace(/[^0-9]/g,'')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},30000)};
+ node.appendChild(btn)
+}
+function check(cfg){
+ if(!cfg||!gBridgeURL(cfg.url)||!gBridgeKey(cfg.key)){el('result').textContent='Comprueba la URL terminada en /exec y la clave de 64 caracteres.';return}
+ el('query').disabled=el('use').disabled=true;el('result').textContent='Consultando…';
+ gBridgeHttp(cfg,{action:'personal_get'},function(err,st,d){
+ el('query').disabled=el('use').disabled=false;
+ if(err||!sResponse(d)){el('result').textContent='No se ha podido comprobar la copia. Esto no significa que esté vacía. Revisa la conexión y los datos del servicio.';return}
+ out('result',pack(d.data),'Nube · Revisión '+d.revision,'nube')
+ })
+}
+var cfg=null;
+try{
+ var data={};keys.forEach(function(k){var raw=localStorage.getItem('organizer_'+k);if(raw!==null)data[k]=JSON.parse(raw)});
+ out('local',data,'Datos locales','local');
+ var m=JSON.parse(localStorage.getItem('organizer_personal_sync_meta_v1')||'null');
+ if(sResponse(m))out('last',pack(m.data),'Última sincronización · Revisión '+m.revision,'anterior');else el('last').textContent='No hay referencia válida de una sincronización anterior en este navegador.';
+ cfg=JSON.parse(localStorage.getItem('organizer_personal_sync_config_v1')||'null');
+ el('status').textContent='Ubicación '+(data.weather_place?'guardada':'sin guardar')+' · Calendario automático '+(JSON.parse(localStorage.getItem('organizer_google_bridge_v1')||'null')?'configurado':'sin configurar');
+}catch(e){el('status').textContent='No se pudo leer todo el almacenamiento de este navegador.'}
+el('stored').hidden=!(cfg&&gBridgeURL(cfg.url)&&gBridgeKey(cfg.key));el('manual').open=el('stored').hidden;
+el('use').onclick=function(){check(cfg)};
+el('query').onclick=function(){var key=el('secret').value.trim().toLowerCase();el('secret').value='';check({url:el('url').value.trim(),key:key})};
+</script></html>
