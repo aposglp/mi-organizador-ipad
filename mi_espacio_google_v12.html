@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Mi espacio"><meta name="theme-color" content="#e8ddd0"><title>Mi espacio</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><script>
+if(/iPhone|iPod/.test(navigator.userAgent))document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content','black-translucent');
+</script><meta name="apple-mobile-web-app-title" content="Mi espacio"><meta name="theme-color" content="#e8ddd0"><title>Mi espacio</title>
 <style>
 *{box-sizing:border-box} :root{--bg:#edf1eb;--paper:#fff;--ink:#293b32;--muted:#6c7d71;--accent:#53745f;--soft:#e1eae0;--line:#e1e7e0;--danger:#a05047}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.45;min-height:100vh}
@@ -1509,14 +1511,14 @@ html.iconApp #systemInset{height:env(safe-area-inset-top,0px)}
 html.iconApp #homeLayout.fitHome{top:var(--statusSpace,0px)}
 html.iconApp #bookLibrary{top:var(--statusSpace,0px);height:calc(100% - var(--statusSpace,0px))}
 html.iconApp body:after{content:"";position:fixed;top:0;left:0;right:0;height:var(--statusSpace,0px);background:rgba(38,25,18,.52);pointer-events:none;z-index:2147483646}
-</style></head>
+</style><style>html.padBlack.iconApp body:after{background:#000}</style></head>
 <body>
 <div id="systemInset" aria-hidden="true"></div>
 <script>
 function spaceForStatus(){
  if(!navigator.standalone)return 0;
  var root=document.documentElement,bar=document.getElementById('systemInset');
- root.classList.add('iconApp');
+ root.classList.add('iconApp');if(/iPad/.test(navigator.userAgent))root.classList.add('padBlack');
  bar.style.minHeight='0px';var gap=bar.offsetHeight;
  if(!gap&&/iPad/.test(navigator.userAgent)&&Math.abs(window.innerHeight-Math.max(screen.width,screen.height))>2&&Math.abs(window.innerHeight-Math.min(screen.width,screen.height))>2)gap=0;
  else if(!gap&&/iPad/.test(navigator.userAgent))gap=20;
@@ -1611,7 +1613,7 @@ spaceForStatus();
  function error(){msg.textContent=' El iPad no ha permitido la pantalla completa desde este acceso.'}
  function update(){msg.textContent='';b.textContent=active()?'Salir de pantalla completa':'Pantalla completa';spaceForStatus();window.dispatchEvent(new Event('resize'))}
  d.getElementById('padMode').style.display='block';
- if(!enter||!exit||d.fullscreenEnabled===false||d.webkitFullscreenEnabled===false){b.style.display='none';msg.textContent='Pantalla completa no disponible desde este acceso del iPad.';return}
+ if(!enter||!exit||d.fullscreenEnabled===false||d.webkitFullscreenEnabled===false){d.getElementById('padMode').style.display='none';return}
  b.onclick=function(){try{var p=active()?exit.call(d):enter.call(r);if(p&&p.catch)p.catch(error)}catch(e){error()}};
  ['fullscreenchange','webkitfullscreenchange'].forEach(function(k){d.addEventListener(k,update)});
  ['fullscreenerror','webkitfullscreenerror'].forEach(function(k){d.addEventListener(k,error)});
