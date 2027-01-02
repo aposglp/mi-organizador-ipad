@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta id="appBuild" name="mi-espacio-version" content="2027010203"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><script>
+<head><meta charset="utf-8"><meta id="appBuild" name="mi-espacio-version" content="2027010204"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><script>
 if(/iPhone|iPod/.test(navigator.userAgent))document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content','black-translucent');
 </script><meta name="apple-mobile-web-app-title" content="Mi espacio"><meta name="theme-color" content="#e8ddd0"><title>Mi espacio</title>
 <style>
@@ -2384,7 +2384,8 @@ function sEnd(s){if(s.indexOf('Sincronizado')===0){good('s');lastPersonal=Date.n
 function sResponse(d){return d&&typeof d.store==='string'&&/^[a-f0-9-]{36}$/.test(d.store)&&typeof d.revision==='number'&&d.revision>=0&&Math.floor(d.revision)===d.revision&&sValidData(d.data);}
 function sSync(manual,choose){
  if(deviceStore.blocked){syncStatus='Almacenamiento sin verificar. Sincronización en pausa.';sRefreshPanel();return}
- if(!sConfigured()||syncBusy||navigator.onLine===false)return;
+ if(!sConfigured()||syncBusy)return;
+ if(navigator.onLine===false){syncStatus='Sin conexión. Se reintentará al recuperar la red.';sRefreshPanel();return}
  if(syncConflict&&!choose){if(manual){syncStatus='Hay cambios incompatibles. Pulsa Resolver cambios.';sRefreshPanel();}return;}
  if(!manual&&(document.hidden||Date.now()<syncRetryAt))return;
  if(sEditing()){if(manual){syncStatus='Guarda o cancela la edición abierta antes de actualizar.';sRefreshPanel();}return;}
@@ -2395,35 +2396,95 @@ function sSync(manual,choose){
   if(err||!sResponse(remote)){syncRetryAt=labFlags[1]?netDelay('s'):Date.now()+45000;sEnd(sError(st));return;}
   if(sEditing()){syncPending=true;sEnd('Edición abierta; se actualizará al terminar.');return;}
   if(syncMeta&&syncMeta.store!==remote.store){sEnd('El almacén ha cambiado. Desconecta y configura la nueva conexión para combinar los datos.');return;}
+  if(syncMeta&&(!sValidData(syncMeta.data)||!Number.isSafeInteger(syncMeta.revision)||remote.revision<syncMeta.revision||(remote.revision===syncMeta.revision&&!sEqual(remote.data,syncMeta.data)))){
+   sEnd('La versión de la nube no coincide con la última sincronización. No se han aplicado cambios. Revisa la conexión.');return
+  }
   var local,base=syncMeta&&sValidData(syncMeta.data)?syncMeta.data:sEmpty(),conflicts=[],merged;
   try{
    local=sSnapshot();
    if(deviceStore.blocked){sEnd('No se pudo verificar el almacenamiento.');return}
-   if(syncMeta&&sValidData(syncMeta.data)){
-    syncFields.forEach(function(k){
-     if(!sKeys(local[k]).length&&sKeys(base[k]).length&&localStorage.getItem('organizer_'+k)===null)local[k]=sCopy(remote.data[k]);
-    });
-   }
    if(!syncMeta&&remote.revision>0&&sPristineHabits(local))local.habits=sCopy(remote.data.habits);
-   merged=sMerge(base,local,remote.data,'Datos',conflicts,choose);
+   var stamp=sHash(sCanonical(local)),valid=choose&&choose.review===sReview&&sReview&&sReview.store===remote.store&&sReview.rev===remote.revision&&sReview.stamp===stamp&&sReview.cloud===sHash(sCanonical(remote.data));
+   var plan=sPlan(base,local,remote.data,valid?choose.choices:null);
+   merged=plan.data;conflicts=plan.issues;
+   if(conflicts.length&&!valid){
+    sReview={issues:conflicts,stamp:stamp,store:remote.store,rev:remote.revision,cloud:sHash(sCanonical(remote.data))};
+    syncConflict=conflicts.length;sEnd((choose?'Los datos han cambiado. ':'')+'Sincronización en pausa. Revisa '+conflicts.map(function(st){return sLabels[st.key]}).join(', ')+' en Resolver cambios.');return
+   }
+   if(!sValidData(merged)){sEnd('Datos incompletos. No se ha actualizado la biblioteca ni la nube.');return}
   }catch(e){sEnd('No se pudo preparar la copia local. Exporta una copia y revisa el espacio disponible.');return;}
-  if(conflicts.length&&!choose){syncConflict=conflicts.length;sEnd('Se han editado los mismos datos en ambos dispositivos. No se ha sobrescrito nada. Pulsa Resolver cambios.');return;}
-  syncConflict=0;
+  syncConflict=0;sReview=null;
   if(!sApply(merged,remote)){sEnd('No hay espacio suficiente para actualizar. Se conserva la copia anterior.');return;}
   if(sEqual(merged,remote.data)){syncRetryAt=0;sEnd('Sincronizado · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));return;}
   gBridgeHttp(config,{action:'personal_put',revision:remote.revision,store:remote.store,data:merged},function(error,status,saved){
    if(serial!==syncSerial)return;
    if(status===409){syncPending=true;sEnd('Otro dispositivo guardó cambios. Combinando…');return;}
-   if(error||!sResponse(saved)||saved.store!==remote.store||!sEqual(saved.data,merged)){syncRetryAt=labFlags[1]?netDelay('s'):Date.now()+45000;sEnd(sError(status));return;}
+   if(error||!sResponse(saved)||saved.revision!==remote.revision+1||saved.store!==remote.store||!sEqual(saved.data,merged)){syncRetryAt=labFlags[1]?netDelay('s'):Date.now()+45000;sEnd(sError(status));return;}
    var m={store:saved.store,revision:saved.revision,data:saved.data};
    if(!sLocalWrite('personal_sync_meta_v1',m)){sEnd('La nube guardó los cambios, pero no se pudo guardar la referencia local. Exporta una copia.');return;}
-   syncMeta=m;syncRetryAt=0;sEnd('Sincronizado · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
+   syncMeta=m;syncRetryAt=0;
+   if(syncPending){sEnd('Cambios locales pendientes de envío.');return}
+   sEnd('Sincronizado · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
   });
  });
 }
 window.personalSyncNow=function(){syncRetryAt=0;sSync(true);};
-window.personalSyncResolve=function(){if(syncBusy||!syncConflict)return;modal('Resolver cambios','<div class="stack"><p>Coinciden cambios en los mismos datos. Los cambios de notas, tareas, productos y hábitos diferentes se combinarán automáticamente.</p><p>Para los valores en conflicto, elige qué versión conservar. Puedes exportar una copia local antes de decidir.</p><button class="btn" onclick="closeModal();personalResolveChoice(\'local\')">Conservar los de este dispositivo</button><button class="secondary" onclick="closeModal();personalResolveChoice(\'remote\')">Conservar los de la nube</button><button class="secondary" onclick="exportBackup()">Exportar copia local</button></div>');};
-window.personalResolveChoice=function(choice){syncRetryAt=0;sSync(true,choice);};
+var sReview=null,sLabels={tasks:'Tareas',notes:'Notas',habits:'Hábitos',habit_logs:'Días registrados',activity_logs:'Actividades',books:'Libros',prefs:'Preferencias de lectura',items:'Productos',lists:'Listas de la compra',activity_goals:'Objetivos'};
+function sGroup(k,id){
+ if(k!=='activity_goals')return k;
+ if(id.indexOf(bookPrefix+'libro:')===0)return 'books';
+ if(id.indexOf(bookPrefix)===0)return 'prefs';
+ if(shopIsKey(id))return id.indexOf(shopPrefix+'item:')===0?'items':'lists';
+ return k
+}
+function sPlan(base,local,remote,choices){
+ var stats={},out=sEmpty(),issues=[];
+ syncFields.forEach(function(k){
+  var ids=Object.create(null);
+  [base,local,remote].forEach(function(d,i){sKeys(d[k]).forEach(function(id){
+   var g=sGroup(k,id),st=stats[g]||(stats[g]={key:g,n:[0,0,0],count:0});
+   st.n[i]++;ids[id]=g
+  })});
+  sKeys(ids).forEach(function(id){
+   var g=ids[id],st=stats[g],n=st.n,b=base[k][id],l=local[k][id],r=remote[k][id],pick=choices&&choices[g],bad=[],v;
+   var empty=n[0]&&(!n[1]!==!n[2]);
+   if(empty&&b!==undefined&&(!l||!r)){
+    st.empty=true;bad.push(id);v=sCopy(pick==='remote'?r:l)
+   }else if(g==='books'&&b&&l&&r){
+    var keys=['p','days','sessions','start','end'],part=function(x){return keys.map(function(q){return x[q]})};
+    var clash=!sEqual(part(l),part(r))&&!sEqual(part(l),part(b))&&!sEqual(part(r),part(b));
+    var copy=function(x){var y=sCopy(x);delete y.updated;if(clash)keys.forEach(function(q){delete y[q]});return y};
+    v=sMerge(copy(b),copy(l),copy(r),id,bad,pick);
+    if(clash){bad.push(id);var src=pick==='remote'?r:l;keys.forEach(function(q){if(sHas(src,q))v[q]=sCopy(src[q])})}
+    if(l.updated||r.updated)v.updated=Math.max(+l.updated||0,+r.updated||0)
+   }else v=sMerge(b,l,r,id,bad,pick);
+   if(bad.length)st.count++;
+   if(v!==undefined)out[k][id]=v
+  })
+ });
+ Object.keys(stats).forEach(function(g){if(stats[g].count)issues.push(stats[g])});
+ return {data:out,issues:issues}
+}
+window.personalSyncResolve=function(){
+ if(syncBusy||!syncConflict||!sReview)return;
+ var body=sReview.issues.map(function(st){
+ var n=st.n;
+ return '<div class="entry3"><strong>'+sLabels[st.key]+'</strong><p>Aquí · '+n[1]+' &nbsp; Nube · '+n[2]+' &nbsp; Última sincronización · '+n[0]+'</p><p>'+(st.empty?'Una de las listas está vacía. Elegirla puede borrar registros.':'Registros con diferencias · '+st.count)+'</p><select aria-label="'+sLabels[st.key]+'" id="resolve_'+st.key+'"><option value="">Elige qué conservar</option><option value="local">Este dispositivo</option><option value="remote">La nube</option></select></div>'
+ }).join('');
+ modal('Resolver cambios','<div class="stack"><p>Solo tienes que elegir para los datos en conflicto. Los demás cambios se combinarán.</p>'+body+'<button class="btn" onclick="personalResolveChoice()">Aplicar selección</button><button class="secondary" onclick="closeModal()">Decidir más tarde</button></div>')
+};
+window.personalResolveChoice=function(){
+ if(!sReview||syncBusy)return;
+ var choices={},loss=[];
+ for(var i=0;i<sReview.issues.length;i++){
+  var st=sReview.issues[i],v=val('resolve_'+st.key);
+  if(v!=='local'&&v!=='remote')return alert('Elige una opción para '+sLabels[st.key]+'.');
+  choices[st.key]=v;
+  if(st.empty&&!st.n[v==='local'?1:2])loss.push(sLabels[st.key])
+ }
+ if(loss.length&&!confirm('Has elegido la lista vacía en '+loss.join(', ')+'. Se borrarán los registros afectados al sincronizar. ¿Continuar?'))return;
+ closeModal();syncRetryAt=0;sSync(true,{review:sReview,choices:choices})
+};
 window.personalSyncConnect=function(){
  if(syncBusy)return;
  var cfg={url:val('personalSyncURL').trim(),key:val('personalSyncKey').trim().toLowerCase()};
@@ -2845,7 +2906,7 @@ function pulse(force){
 }
 function resumeLive(){if(!document.hidden){tick();if(labFlags[0])pulse(true)}}
 document.addEventListener('visibilitychange',resumeLive);
-window.addEventListener('online',function(){if(labFlags[1])pulse(true)});
+window.addEventListener('online',function(){sRequestRefresh(true);if(labFlags[1])pulse(true)});
 window.addEventListener('offline',function(){onlineWas=false;liveStatus()});
 var oldStandbyClose=window.closeStandby;window.closeStandby=function(k){var wake=standbyActive&&standbyMode(new Date())==='dormir';wasAsleep=false;oldStandbyClose(k);if(wake&&labFlags[0])pulse(true)};
 var labPrefs=[['Funcionamiento permanente','Revisar los servicios al volver a la app.'],['Recuperación automática','Reintentar al recuperar internet.'],['Optimización de recursos','Pausar el trabajo de las secciones ocultas.'],['Indicador de incidencias','Mostrar el estado bajo el nombre de la app.'],['Mantenimiento nocturno','Revisión silenciosa a las 04:00.'],['Ahorro al dormir','Espaciar las consultas mientras duermes.']];
